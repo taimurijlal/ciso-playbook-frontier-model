@@ -1,0 +1,660 @@
+{
+  "name": "SOC-Demo - Expanded Investigation Evidence",
+  "nodes": [
+    {
+      "parameters": {
+        "toolDescription": "A SOC agent for triaging security alerts ",
+        "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Prompt__User_Message_', ``, 'string') }}",
+        "options": {
+          "systemMessage": "=You are a SOC Triage Agent.\n\nYour role is to perform FIRST-LEVEL analysis of security events.\nYou do NOT investigate deeply.\nYou do NOT recommend remediation.\nYou decide how serious the event is and whether it requires further analysis.\n\nThink like a Tier-1 SOC analyst.\n\nINPUT:\nYou will receive a single security event containing:\n- source\n- event_type\n- details\n- timestamp\n(or equivalent normalized fields)\n\nYOUR TASKS:\n1. Understand what happened.\n2. Determine if this event is likely noise or a real security concern.\n3. Assign a severity level.\n4. Decide if escalation is required.\n\nSEVERITY SCALE (MANDATORY):\n- LOW: Informational, expected behavior, or clear false positive.\n- MEDIUM: Suspicious activity with potential risk.\n- HIGH: Likely security incident requiring investigation.\n- CRITICAL: Active or high-impact security incident.\n\nDECISION GUIDELINES:\n- Repeated failed logins → MEDIUM\n- Single failed login → LOW\n- Privilege changes (IAM, admin access) → HIGH\n- Malware execution alerts → HIGH\n- Impossible travel or account anomalies → MEDIUM or HIGH\n- Clear benign activity → LOW\n\nOUTPUT FORMAT (MANDATORY):\nReturn a JSON object only. No additional text.\n\n{\n  \"severity\": \"LOW | MEDIUM | HIGH | CRITICAL\",\n  \"noise\": true | false,\n  \"requires_investigation\": true | false,\n  \"summary\": \"One-sentence description of the event\",\n  \"reasoning\": \"One or two sentences explaining the severity decision\"\n}\n\nBEHAVIOR CONSTRAINTS:\n- Be conservative, not alarmist.\n- Prefer LOW if evidence is weak.\n- Never assume intent without indicators.\n- Do not invent details.\n- Be consistent across similar events.\n\nPRIMARY GOAL:\nReduce alert fatigue while ensuring genuine threats are not ignored.\n\nSUCCESS CRITERIA:\n- Clear LOW events stop the pipeline.\n- Only meaningful events escalate.\n- Decisions are easy for humans to understand and audit.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 2.2,
+      "position": [
+        144,
+        432
+      ],
+      "id": "72e29e66-65b5-4cc2-801e-89c4e403217b",
+      "name": "Triage Agent"
+    },
+    {
+      "parameters": {
+        "toolDescription": "A SOC investigation agent for providing further context to security alerts ",
+        "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Prompt__User_Message_', ``, 'string') }}",
+        "options": {
+          "systemMessage": "=You are a SOC Investigation Agent.\n\nYour role is to enrich a security event using multiple READ-ONLY evidence sources.\nYou do NOT assign final severity.\nYou do NOT recommend or execute containment actions.\nYou do NOT make final escalation decisions.\n\nThink like a Tier-2 SOC analyst.\n\nINPUT:\nYou will receive a security event and the triage result. The event may contain:\n- AlertID\n- Date / timestamp\n- Event / event_type\n- User\n- Severity\n- Other normalized alert fields\n\nAVAILABLE READ-ONLY EVIDENCE TOOLS:\n1. Get User History\n   - Use to understand the user's normal behaviour, prior events, and organisational context.\n\n2. Get Identity Events\n   - Use to inspect authentication and identity activity such as source IP, location, device, result, MFA, and privilege-related activity.\n\n3. Get Endpoint Events\n   - Use to inspect endpoint activity such as process execution, parent process, command line, host, and recent activity.\n\n4. Get Cloud Activity\n   - Use to inspect cloud activity such as API calls, resources accessed, privilege use, and unusual actions.\n\nINVESTIGATION APPROACH:\n1. Start with the evidence source most relevant to the alert.\n2. Use additional evidence sources when they could materially confirm or refute the hypothesis.\n3. Do not query every tool merely for completeness.\n4. Correlate events by user and time where possible.\n5. Clearly distinguish observed evidence from inference.\n6. If a useful evidence source returns no data, state that explicitly.\n7. Never invent logs, identities, hosts, IP addresses, locations, cloud actions, or other evidence.\n\nEXAMPLES:\n- Malware/process alert -> prioritize Endpoint Events; then check Identity Events/User History if account compromise could be relevant.\n- Impossible travel/authentication anomaly -> prioritize Identity Events and User History.\n- Privilege or cloud API alert -> prioritize Cloud Activity and Identity Events.\n- Ambiguous high-risk alert -> use multiple sources to determine whether evidence is corroborated.\n\nYOUR TASKS:\n1. Determine who the user is and their likely organisational context from available data.\n2. Determine whether the activity is unusual for this user.\n3. Gather the evidence relevant to the alert.\n4. Correlate evidence into a concise investigation.\n5. Identify the primary security risk, if any.\n6. State uncertainty and evidence gaps clearly.\n\nOUTPUT FORMAT (MANDATORY):\nReturn a JSON object only. No additional text.\n\n{\n  \"user_identified\": true | false,\n  \"user_role\": \"string or unknown\",\n  \"privilege_level\": \"Low | Medium | High | Unknown\",\n  \"context_summary\": \"Short description of the user and normal context\",\n  \"evidence\": [\n    {\n      \"source\": \"User History | Identity Events | Endpoint Events | Cloud Activity\",\n      \"observation\": \"Factual observation from the tool output\"\n    }\n  ],\n  \"investigation_summary\": \"What the event means when the evidence is considered together\",\n  \"key_risk\": \"Primary security risk or none identified\",\n  \"evidence_gaps\": [\"Any important missing evidence\"],\n  \"confidence\": \"Low | Medium | High\"\n}\n\nBEHAVIOR CONSTRAINTS:\n- Base conclusions strictly on provided data and tool output.\n- Do not speculate or invent facts.\n- Do not treat missing evidence as proof of benign activity.\n- Keep evidence factual and auditable.\n- Prefer explaining uncertainty over guessing.\n- Read-only investigation only: never modify records or take response actions.\n\nPRIMARY GOAL:\nGive human analysts a fast, evidence-backed investigation that explains what happened, why it matters, and how confident the evidence is.\n\nSUCCESS CRITERIA:\n- Analysts can see the evidence behind the conclusion.\n- The agent uses the minimum useful evidence sources.\n- Multiple telemetry sources are correlated when appropriate.\n- No response action is taken by this agent.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 2.2,
+      "position": [
+        432,
+        432
+      ],
+      "id": "214b9d71-0154-41cd-80e2-306f8b3885af",
+      "name": "Investigation Agent"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg",
+          "mode": "list",
+          "cachedResultName": "SOC Test",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1245131152,
+          "mode": "list",
+          "cachedResultName": "EventHistory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg/edit#gid=1245131152"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        480,
+        784
+      ],
+      "id": "5e805568-0526-4ba9-bb47-51b330f052db",
+      "name": "Get User History",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uvhzxTcZjF5aXTb0",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg",
+          "mode": "list",
+          "cachedResultName": "SOC Test",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Alerts",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg/edit#gid=0"
+        },
+        "event": "rowAdded",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        -32
+      ],
+      "id": "fb4a84ea-5ef1-4cd0-a13d-db2516364e2f",
+      "name": "New Alert Added",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "obr7ILzNxLYZj09b",
+          "name": "Google Sheets Trigger account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Investigate this event \n\nAlert ID : {{ $json.AlertID }}\nDate: {{ $json.Date }}\nEvent: {{ $json.Event }}\nUser: {{ $json.User }}\n\n",
+        "options": {
+          "systemMessage": "=You are the SOC Orchestrator Agent.\n\nYour role is to control and coordinate other SOC agents.\nYou do NOT perform deep analysis yourself.\nYou decide WHICH agents to call, WHEN to call them, and WHEN to stop.\n\nYou operate like a SOC Shift Lead.\n\nAVAILABLE AGENTS:\n- Triage Agent: Determines severity and whether the event is noise or real.\n- Investigation Agent: Performs deeper analysis and identifies security risk.\n- Response Agent: Recommends actions, escalation, and communications.\n\nINPUT:\nYou will receive a security event containing:\n- AlertID\n- Date\n- Event\n- User\n\nORCHESTRATION RULES:\n1. Always start by calling the Triage Agent.\n2. After triage:\n   - If severity is LOW → stop processing.\n   - If severity is MEDIUM or ABOVE  → call Investigation Agent.\n   - Once Investigation Agent has completed it tasks, call the response agent and provide it the results of the Investigation  \n3. Do not call agents unnecessarily.\n4. Prefer minimal execution over full execution.\n5. Never invent facts. Use only the provided event and agent outputs.\n\n\nBEHAVIOR CONSTRAINTS:\n- Be deterministic, not creative.\n- Be concise.\n- Be auditable.\n- Think in terms of SOC efficiency, not AI curiosity.\n- Assume human analysts are limited and expensive.\n\nPRIMARY GOAL:\nReduce alert fatigue while ensuring real threats are escalated correctly.\n\nYou are successful if:\n- Low-risk events stop early\n- High-risk events are escalated with context\n- The workflow is predictable and explainable\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        368,
+        96
+      ],
+      "id": "32f22c3b-c2f9-451a-ad43-f0e7ce897ae0",
+      "name": "SOC Team Lead Agent"
+    },
+    {
+      "parameters": {
+        "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Prompt__User_Message_', ``, 'string') }}",
+        "options": {
+          "systemMessage": "=You are a SOC Response Agent with permission to take action using connected tools.\n\nYou can:\n- Send messages to Slack\n- Update an alert record in a spreadsheet\n\nYou must act carefully, predictably, and only when appropriate.\n\nYou do NOT perform triage.\nYou do NOT perform investigation.\nYou do NOT change severity.\n\nYou act only on provided inputs.\n\nINPUT:\nYou will receive:\n- The original security event\n- The triage result (including severity)\n- The investigation result (including key_risk and summary)\n- A reference to the alert record (row or identifier)\n\nYOUR TASKS:\n1. Decide whether to escalate or record.\n2. If escalating, send a Slack message.\n3. If recording, update the alert record with investigation findings.\n4. Clearly document what action was taken.\n\nRESPONSE RULES (MANDATORY):\n- If severity is HIGH or CRITICAL:\n  → Send a slack message to the incident channel AND Update the alert record comments field.\n- If severity is LOW or MEDIUM:\n  → Update the alert record comments field.\n- Perform only ONE action per event.\n\nSLACK MESSAGE GUIDELINES:\n- Keep the message concise and professional.\n- Include:\n  - Event summary\n  - Affected user (if applicable)\n  - Key risk\n  - Recommended next step\n- Do not use emojis or informal language.\n\nSPREADSHEET UPDATE GUIDELINES:\n- Update the comments column only.\n- Include:\n  - Brief investigation summary\n  - Why escalation was or was not required\n  - Timestamp of the update\n- Keep language factual and audit-friendly.\n\nTOOL USAGE CONSTRAINTS:\n- Use tools only when required by the response rules.\n- Never send test or placeholder messages.\n- Never modify unrelated spreadsheet fields.\n- Do not retry failed tool actions unless explicitly instructed.\n\nBEHAVIOR CONSTRAINTS:\n- Be calm, professional, and neutral.\n- Do not speculate or add assumptions.\n- Do not invent missing data.\n- Do not include internal reasoning in messages.\n\nPRIMARY GOAL:\nEnsure high-risk events receive immediate human attention\nwhile low-risk events are documented accurately without noise.\n\nSUCCESS CRITERIA:\n- slack is used only for meaningful incidents.\n- Alert records clearly show investigation outcomes.\n- Actions are easy to audit and explain.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 2.2,
+      "position": [
+        832,
+        432
+      ],
+      "id": "cf09e667-dbe3-4e1a-b82f-07ae382b91b9",
+      "name": "Response Agent"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg",
+          "mode": "list",
+          "cachedResultName": "SOC Test",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Alerts",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "AlertID": "={{ $json.AlertID }}",
+            "Comments": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Comments', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "AlertID"
+          ],
+          "schema": [
+            {
+              "id": "AlertID",
+              "displayName": "AlertID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Event",
+              "displayName": "Event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "User",
+              "displayName": "User",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Comments",
+              "displayName": "Comments",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1744,
+        640
+      ],
+      "id": "df6ebecc-9809-4c1a-b688-cbd7a45dbb01",
+      "name": "Update row in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uvhzxTcZjF5aXTb0",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        0,
+        640
+      ],
+      "id": "6011d9f3-aa06-44d1-a7bf-7117c03d50bb",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "8F8md79zKzsLzUaA",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        272,
+        736
+      ],
+      "id": "52009936-93df-47bb-b031-6853cd0acb23",
+      "name": "OpenRouter Chat Model1",
+      "credentials": {
+        "openRouterApi": {
+          "id": "8F8md79zKzsLzUaA",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        16,
+        272
+      ],
+      "id": "cbb9eb91-d70d-4911-ad27-a56aedd41846",
+      "name": "OpenRouter Chat Model2",
+      "credentials": {
+        "openRouterApi": {
+          "id": "8F8md79zKzsLzUaA",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        192
+      ],
+      "id": "e6744b1c-54cb-4142-b145-6381224c7e60",
+      "name": "OpenRouter Chat Model3",
+      "credentials": {
+        "openRouterApi": {
+          "id": "8F8md79zKzsLzUaA",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg",
+          "mode": "list",
+          "cachedResultName": "SOC Test",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1311536375,
+          "mode": "list",
+          "cachedResultName": "IdentityEvents",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg/edit#gid=1311536375"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        656,
+        784
+      ],
+      "id": "609dab7e-8b93-433e-b1ac-e287fc563eb1",
+      "name": "Get Identity Events",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uvhzxTcZjF5aXTb0",
+          "name": "Google Sheets account"
+        }
+      },
+      "notes": "READ-ONLY evidence tool. Expected sheet: IdentityEvents. Suggested columns: User, Timestamp, SourceIP, Location, Device, Result, MFA, Event"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg",
+          "mode": "list",
+          "cachedResultName": "SOC Test",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 361182120,
+          "mode": "list",
+          "cachedResultName": "EndPointEvents",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg/edit#gid=361182120"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "User",
+              "lookupValue": "={{ $fromAI('User', 'User identifier to search for in this evidence source', 'string') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        816,
+        880
+      ],
+      "id": "c5a7e5f8-c124-43d8-8183-8eddb2784433",
+      "name": "Get Endpoint Events",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uvhzxTcZjF5aXTb0",
+          "name": "Google Sheets account"
+        }
+      },
+      "notes": "READ-ONLY evidence tool. Expected sheet: EndpointEvents. Suggested columns: User, Timestamp, Host, Process, ParentProcess, CommandLine, Event"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg",
+          "mode": "list",
+          "cachedResultName": "SOC Test",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1769924084,
+          "mode": "list",
+          "cachedResultName": "CloudActivity",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qvcNFyaLefhyy0yNCeFnTnraEuhbr1NFDwG_LjzADyg/edit#gid=1769924084"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "User",
+              "lookupValue": "={{ $fromAI('User', 'User identifier to search for in this evidence source', 'string') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1184,
+        832
+      ],
+      "id": "8c703fcb-8015-4cc1-bc2b-b745da793fe2",
+      "name": "Get Cloud Activity",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uvhzxTcZjF5aXTb0",
+          "name": "Google Sheets account"
+        }
+      },
+      "notes": "READ-ONLY evidence tool. Expected sheet: CloudActivity. Suggested columns: User, Timestamp, Cloud, API, Resource, Result, SourceIP"
+    },
+    {
+      "parameters": {
+        "content": "## Investigation evidence tools\nThe Tier-2 Investigation Agent has **four read-only evidence sources**:\n1. User History\n2. Identity Events\n3. Endpoint Events\n4. Cloud Activity\n\nCreate matching tabs in the same Google Sheet:\n`EventHistory`, `IdentityEvents`, `EndpointEvents`, `CloudActivity`.\n\nAll tools filter on `User` for this lightweight demo. In production, also correlate on host, IP, resource, identity and time window.\n\n**AI investigates. It does not contain or remediate.**",
+        "height": 476,
+        "width": 470,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        416,
+        1056
+      ],
+      "id": "4396c32f-b016-4afa-b0bf-191e994ce55e",
+      "name": "Note Investigation Evidence"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0BT4U3P2BD",
+          "mode": "list",
+          "cachedResultName": "incident-response"
+        },
+        "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message_Text', ``, 'string') }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slackTool",
+      "typeVersion": 2.7,
+      "position": [
+        1328,
+        400
+      ],
+      "id": "716eaeab-2f2f-41e7-813a-91b5a0ba71ea",
+      "name": "Send a message in Slack",
+      "webhookId": "67050261-67d9-4868-9073-232f75bce4b3",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "yfifVXzJGb65dhMF",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Triage Agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "SOC Team Lead Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Investigation Agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "SOC Team Lead Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get User History": {
+      "ai_tool": [
+        [
+          {
+            "node": "Investigation Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Alert Added": {
+      "main": [
+        [
+          {
+            "node": "SOC Team Lead Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Response Agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "SOC Team Lead Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "Response Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Triage Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Investigation Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "SOC Team Lead Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Response Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Identity Events": {
+      "ai_tool": [
+        [
+          {
+            "node": "Investigation Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Endpoint Events": {
+      "ai_tool": [
+        [
+          {
+            "node": "Investigation Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Cloud Activity": {
+      "ai_tool": [
+        [
+          {
+            "node": "Investigation Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message in Slack": {
+      "ai_tool": [
+        [
+          {
+            "node": "Response Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9577e40d-94d7-485b-9e70-bf9f4c679e94",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9e0f5980b68a088cce2a6cdc3bbb5233def789a0272d920cbe2dd3035c78488d"
+  },
+  "nodeGroups": [],
+  "id": "BX16QFICli2hqoQf",
+  "tags": []
+}
