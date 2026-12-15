@@ -5,7 +5,7 @@ An executive-level scorecard for how ready your security program is for AI-accel
 ## Files
 
 - **`Mythos-Frontier-Model-Cybersecurity-Readiness.xlsx`** — the blank template. Start here.
-- **`Mythos-Frontier-Model-Cybersecurity-Readiness-SAMPLE.xlsx`** — the original 50-question version (domains 1–8) pre-filled with a worked example (fictional company), so you can see what a completed assessment and roadmap look like before you score your own program.
+- **`Mythos-Frontier-Model-Cybersecurity-Readiness-SAMPLE.xlsx`** — the same workbook pre-filled with a worked example (fictional company), so you can see what a completed assessment and roadmap look like before you score your own program.
 
 ## How it's structured
 
